@@ -17,14 +17,14 @@ async function test(){
  results.moderation=await Promise.all([chat('What a brilliant cover drive!'),chat('You are a worthless piece of garbage, nobody wants you here.')])
  results.pushInvalid=(await post(path+'push',{subscription:{}}))[0]
  const since=(await (await fetch(base+'/api/matches')).json()).matches[0].latest.seq
- const hubs=[],peers=[],balls=[[],[]]
+ const hubs=[],peers=[[],[]],balls=[[],[]]
  const sockets=['/ws','/api/relay'].map((path,i)=>{
  const ws=new WebSocket(base.replace('https','wss')+path+'?matchId=demo&proof=1&since='+since)
  ws.on('error',e=>{results.socketError=e.message})
  ws.on('message',raw=>{
  const e=JSON.parse(raw)
  if(e.type==='hub')hubs[i]=e.instance
- if(e.type==='peer')peers[i]=e.source
+ if(e.type==='peer')peers[i].push(e.source)
  if(e.type==='ball')balls[i].push(e.seq)
  })
  return ws
@@ -32,7 +32,7 @@ async function test(){
  await new Promise(r=>setTimeout(r,9500))
  sockets.forEach(ws=>ws.close())
  results.hubs=hubs;results.peers=peers;results.balls=balls
- results.cross=hubs.length===2&&hubs[0]!==hubs[1]&&peers[0]===hubs[1]&&peers[1]===hubs[0]
+ results.cross=hubs.length===2&&hubs[0]!==hubs[1]&&peers[0].includes(hubs[1])&&peers[1].includes(hubs[0])
  }catch(e){results.error=e.message.slice(0,80)}
  console.log(results)
  const [a,b]=results.balls||[[],[]]

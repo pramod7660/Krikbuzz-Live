@@ -13,7 +13,7 @@ function connect(){
  client.on('error',()=>console.warn('Redis connection error'))
  return client
 }
-function db(){
+export function db(){
  if(!publisher||publisher.status==='end')publisher=connect()
  return publisher
 }

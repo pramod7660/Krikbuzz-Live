@@ -42,10 +42,24 @@ function row(...children){
   item.append(...children)
   return item
 }
+let displayed=0
 function render(){
   const b=current()
   if(!b)return
-  localStorage.balls=JSON.stringify(historyBalls)
+  try{localStorage.balls=JSON.stringify(historyBalls)}catch{fail(Error('Offline storage unavailable'))}
+  if(displayed!==b.seq){
+    document.body.classList.remove('fresh')
+    requestAnimationFrame(()=>document.body.classList.add('fresh'))
+    displayed=b.seq
+  }
+  if($('progress')){
+    $('progress').style.width=(100*b.legalBalls/30)+'%'
+    $('remaining').textContent=b.ended?'Innings complete':(30-b.legalBalls)+' balls left in this innings'
+  }
+  for(const button of $('options').children){
+    button.disabled=!!picks[b.nextPick]
+    button.setAttribute('aria-pressed',String(button.textContent===picks[b.nextPick]))
+  }
   $('team').textContent=b.team+' · Innings '+b.innings
   $('score').textContent=b.total+'/'+b.wickets
   $('overs').textContent=b.overs+' ov · RR '+b.runRate.toFixed(2)
@@ -64,7 +78,8 @@ function chat(data){
   $('chat').scrollTop=$('chat').scrollHeight
 }
 function recap(event){
-  if(!event.highlights)return
+  if(!event.highlights||event.innings<Number($('recap').dataset.innings||0))return
+  $('recap').dataset.innings=event.innings
   $('recap').hidden=false
   $('recap').replaceChildren(node('small','AI highlights · Innings '+event.innings),node('h2',event.title),...event.highlights.map(t=>node('p',t)))
 }
@@ -131,11 +146,16 @@ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
 if(Speech){
   $('mic').hidden=false
   $('mic').onclick=()=>{
+    if(!session)return $('modal').showModal()
+    const mic=$('mic')
     const s=new Speech()
+    const reset=()=>{mic.disabled=false;mic.textContent='Speak';mic.setAttribute('aria-pressed','false')}
+    mic.disabled=true;mic.textContent='Listening…';mic.setAttribute('aria-pressed','true')
+    s.onend=reset
     s.lang='en-IN'
     s.onresult=e=>{$('ask').elements[0].value=e.results[0][0].transcript;$('ask').requestSubmit()}
     s.onerror=()=>fail(Error('Voice unavailable. Type your question.'))
-    s.start()
+    try{s.start()}catch{reset();fail(Error('Voice unavailable. Type your question.'))}
   }
 }
 render()
@@ -152,7 +172,13 @@ async function connect(){
     socket.onopen=()=>{
       $('status').textContent='● Live'
       $('error').textContent=''
-      api(base+'summary').then(recap).catch(()=>{})
+      async function highlights(tries=0){
+        if(socket.readyState!==1)return
+        const event=await api(base+'summary').catch(()=>null)
+        if(event?.highlights)recap(event)
+        else if(tries<2)setTimeout(()=>highlights(tries+1),10000)
+      }
+      highlights()
       api(base+'chat').then(r=>chat(r.chat)).catch(fail)
       api(base+'leaderboard').then(r=>board(r.leaderboard)).catch(fail)
     }
@@ -162,6 +188,7 @@ async function connect(){
         if(x.seq!==current().seq+1)return socket.close()
         historyBalls=[...historyBalls.slice(-39),x]
         render()
+        if(x.ended)setTimeout(()=>{if(socket.readyState===1)api(base+'summary').then(recap).catch(()=>{})},8000)
       }
       if(x.type==='commentary'){
         const ball=historyBalls.find(b=>b.seq===x.seq)
@@ -175,7 +202,7 @@ async function connect(){
   }catch{retry()}
 }
 function retry(){
-  $('status').textContent='● Offline · retrying'
+  $('status').textContent=current()?'Saved score · retrying':'Offline · retrying'
   setTimeout(connect,2000)
 }
 connect()

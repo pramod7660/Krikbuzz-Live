@@ -11,6 +11,35 @@ small,#mode{color:#536c64;font-size:13px}.hero small{color:#d6ede1}#status{color
 i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#e9efec;color:#16302a;font:bold 14px system-ui;flex:none}.big{background:#bcf870}.out{background:#ffae99}
 .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf0ee;overflow-wrap:anywhere}.row b{margin-left:auto}nav{margin-bottom:16px}nav button,.line button{flex:1}#chat{max-height:300px;overflow:auto}#chat p{overflow-wrap:anywhere}.note{font-size:14px;color:#46645a;margin-top:12px}#answer{margin-top:14px}#error{color:#ae351b}#authErr{color:#aa3526}#account{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:700px){.grid{display:flex;flex-direction:column;gap:0}aside{display:contents}#predict{order:-1}main{padding:0 10px}section,.hero{padding:16px}nav button{padding:10px 5px}.row{font-size:14px}}
+
+:focus-visible{outline:3px solid #108669;outline-offset:3px}
+button{min-height:44px;touch-action:manipulation}
+input{font-size:16px}
+#score,#overs,.row b{font-variant-numeric:tabular-nums}
+#score{display:inline-block}
+#chips i:last-child{outline:2px solid #fff9;outline-offset:1px}
+#options button{font-size:17px;background:#edf7ef;border-color:#cbe6d6;color:#0b573e}
+#options button[aria-pressed=true],#options button:hover{background:#143e33;color:white}
+#strip{height:4px;background:#ffffff26;border-radius:3px;margin-top:18px;overflow:hidden}
+#progress{height:100%;background:#bcf870;width:0}
+#remaining{font-size:12px;color:#d6ede1;margin-top:6px}
+#mic[aria-pressed=true]{background:#ffdfce;color:#712e14}
+#answer,#error,.row span{overflow-wrap:anywhere}
+#error:empty,#answer:empty{display:none}
+@media(max-width:700px){
+header{padding:14px;font-size:20px}main{padding-bottom:env(safe-area-inset-bottom)}
+section{margin-bottom:11px;border-radius:18px}
+nav{position:sticky;top:0;background:#f1f4ef;padding:6px 0;margin-bottom:5px;z-index:1}
+nav button{font-size:13px}#ask{flex-wrap:wrap}#ask input{flex:1 0 100%}#ask button{flex:1}
+#overs{white-space:nowrap;font-size:13px}.row{gap:8px}h1{font-size:19px;margin:14px 0 8px}
+#chips{margin-top:13px}.hero{padding:18px}#predict h2{margin-bottom:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+button,#progress{transition:background-color .2s,width .32s}
+button:active{transform:scale(.98)}
+@keyframes arrive{from{opacity:.45;transform:translateY(5px)}}
+.fresh #score,.fresh #chips i:last-child,.fresh #balls .row:first-child{animation:arrive .32s ease-out}
+}
 </style>
 <header><strong>◒ Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></header>
 <main>
@@ -18,7 +47,7 @@ i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50
 <div class="line"><small id="status" role="status">● Connecting</small><small>DEMO · 5 OVERS</small></div>
 <h1 id="team">Hyderabad Hawks vs Mumbai Tide</h1>
 <div aria-live="polite"><strong id="score">– / –</strong> &nbsp; <span id="overs">Loading…</span></div>
-<div id="chips"></div>
+<div id="chips"></div><div id="strip" aria-hidden="true"><div id="progress"></div></div><div id="remaining"></div>
 </section>
 <p id="error" role="alert"></p>
 <div class="grid"><div>
@@ -29,7 +58,7 @@ i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50
 <aside>
 <section id="recap" hidden></section>
 <section id="predict"><h2>Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options"><button>0-5</button><button>6-10</button><button>11+</button></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
-<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="280" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><button id="sample">Who is the top scorer?</button></section>
+<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="200" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><button id="sample">Who is the top scorer?</button></section>
 <section><h2>Batting · runs</h2><button id="alerts" hidden>Enable wicket alerts</button><div id="bat">Waiting for play…</div></section>
 </aside></div></main>
 <dialog id="modal"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login"><input name="name" placeholder="Display name" aria-label="Display name" maxlength="40" hidden><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" aria-label="Password" placeholder="Password (8+ characters)" minlength="8" required><button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>

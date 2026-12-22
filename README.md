@@ -8,7 +8,7 @@ The production application is the Node.js Vercel deployment. The earlier Python 
 
 Use Node 22+ and npm. Import this repo as a Vercel project with framework Other, connect a private Vercel Blob store, and set ADMIN_TOKEN to a random 32-byte secret and GROQ_API_KEY to your server-side key. AI_MODEL optionally overrides the Groq model. Without Groq the application tries Vercel AI Gateway via OIDC, which requires an activated account. Never expose tokens in the frontend or Git. Redeploy after changing variables.
 
-Run npm install and npx vercel dev with a linked development store and development secrets. For deployment use npx vercel --prod. Keep a single production store. The application generates legal deliveries every 2.5 seconds, with a new five-over innings every 30 balls. Sign in to predict, chat or ask a question. Standings accumulate across innings.
+Run npm install and npx vercel dev with a linked development store, a separate TLS Redis database (REDIS_URL) and development secrets. For deployment use npx vercel --prod. Keep a single production store. The application generates legal deliveries every 2.5 seconds, with a new five-over innings every 30 balls. Sign in to predict, chat or ask a question. Standings accumulate across innings.
 
 ## Verification
 
