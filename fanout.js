@@ -2,7 +2,7 @@ import Redis from 'ioredis'
 import webpush from 'web-push'
 import {randomUUID,createHash} from 'node:crypto'
 const endpoint=process.env.REDIS_URL||process.env.KV_URL
-const topic='krikbuzz:demo:v3'
+const topic='krikbuzz:demo:v4:'+(process.env.VERCEL_DEPLOYMENT_ID||'local')
 const origin='https://krikbuzz-live-roan.vercel.app'
 const group='krikbuzz:subscriptions'
 export const instance=randomUUID()

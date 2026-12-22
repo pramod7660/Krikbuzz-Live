@@ -316,11 +316,24 @@ async function sync(){
   broadcast({type:'leaderboard',leaderboard:board(data)})
  }finally{syncing=false}
 }
+// Share cold-start reads across sockets arriving in the same burst.
+let hydration, hydratedAt=0
+function hydrate(){
+ if(!hydration||Date.now()-hydratedAt>2000){
+  hydratedAt=Date.now()
+  hydration=Promise.all([init(),refresh()]).then(()=>{
+   const inn=Math.ceil(current()/30)
+   waitUntil(prepare(inn).catch(()=>{}))
+   if(current()%30>=23)waitUntil(prepare(inn+1).catch(()=>{}))
+  })
+ }
+ return hydration
+}
 hub.on('connection',async(ws,req)=>{
  const q=new URL(req.url,'https://localhost').searchParams
  let cursor=Number(q.get('since')||0)
  if(q.get('matchId')!=='demo'||!Number.isSafeInteger(cursor)||cursor<0)return ws.close(1008)
- try{await init();await refresh()}catch{return ws.close(1011)}
+ try{await hydrate()}catch{return ws.close(1011)}
  ws.proof=q.get('proof')==='1'
  listen(receive).then(()=>{
   if(ws.proof&&ws.readyState===1){
@@ -338,7 +351,11 @@ hub.on('connection',async(ws,req)=>{
   const end=current()
   let count=0
   while(cursor<end&&count++<100&&ws.bufferedAmount<500000){
-   const b=await stored(++cursor)
+   cursor++
+   const inn=Math.ceil(cursor/30)
+   // A cold reader can reconstruct the identical live event from the durable seed.
+   // Historical replay still reads the stored record in order.
+   const b=cursor===end?(saved.get(inn)?.[(cursor-1)%30]||ball(cursor)):await stored(cursor)
    if(ws.readyState!==1)return
    ws.send(JSON.stringify({...b,ts:b.ts-offset*2500}))
    if(cursor===end){
@@ -349,7 +366,7 @@ hub.on('connection',async(ws,req)=>{
     }
     if(!b.ai)waitUntil(commentary(b.innings))
     if(b.ended)waitUntil(summary(b.innings))
-    if(cursor%30===25)waitUntil(commentary(b.innings+1))
+    if(cursor%30>=24)waitUntil(commentary(b.innings+1))
    }
   }
   if(count&&cursor===end)sync().catch(()=>{})
