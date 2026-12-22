@@ -1,5 +1,45 @@
 # Production walkthrough
 
+## Architecture diagram
+
+```mermaid
+flowchart TD
+  A["Fan browser"] --> B["HTTP routes in match.js"]
+  A <--> C["WebSocket hubs via api/live.js and api/relay.js"]
+  B <--> D["Redis data and Pub/Sub"]
+  C <--> D
+  B <--> E["Private Blob"]
+  B --> F["Groq via ai.js"]
+  C --> F
+  G["QStash every two minutes"] --> B
+  B --> H["Web Push"]
+  C --> H
+  H --> I["Service worker"]
+  I --> A
+```
+
+## Data model
+
+| Store | Record and key | Lifetime or constraint |
+| --- | --- | --- |
+| Private Blob | `accounts/<email digest>.json` stores ID, email, display name, role, salt and password hash | Unique account path |
+| Private Blob | `sessions/<token digest>.json` stores user and expiry | Server rejects expired sessions after 24 hours |
+| Private Blob | `rates/<uid>.json` stores recent attempt timestamps | Rolling ten-second window |
+| Blob and Redis | `start.json`, `krikbuzz:epoch`, `krikbuzz:legacy-innings` | Preserve baseline time and format boundary |
+| Redis | `krikbuzz:deliveries:v1:<block>` stores 1,440 outcome codes | Sequence identifies position. No expiry set by the app |
+| Redis | `krikbuzz:v5:fans.json` contains offset, picks, standings and chat | One active pick per user and over ending sequence. Last 100 messages |
+| Redis | `krikbuzz:v5:calls/v1/<innings>.json` and `krikbuzz:v5:summaries/<innings>.json` | Cached for 24 hours |
+| Redis | `krikbuzz:subscriptions` hash and per-sequence send claims | Remove revoked subscriptions. Claims expire after ten minutes |
+| Browser | sessionStorage holds the bearer session. localStorage holds recent deliveries. Cache API holds the shell | Last 40 deliveries for offline display |
+
+## Trade-offs
+
+- Replay derives scorecards from compact codes. This keeps storage small but requires preserving the simulator version. Since the seed is reproducible, the demo is unsuitable for wagering.
+- One Redis value makes prediction retries straightforward. Heavy concurrent writes contend on the same key. At higher volume, split records and enforce uniqueness in a transactional store.
+- Pub/Sub speeds up coordination but cannot replay missed events. The cursor and archive supply recovery. Redis remains a dependency for initialization and shared state.
+- Restricting AI to labels and phrase choices protects statistical accuracy but limits expressiveness. Factual templates remain available when the provider throttles.
+- Scheduled push reduces dependence on an open tab but adds delay and consumes free-tier quota. Notification delivery is best effort.
+
 ## State and reconnect
 
 api/live.js exports the HTTP and WebSocket server from match.js. vercel.json preserves public API paths. The simulator derives the current sequence from a stored epoch, a 2500 ms period and an admin-controlled offset. Teams play a fixed five-over challenge in pairs. The second team sees the first total plus one as a target. Both sides play all five overs even if the target has been passed. A tie is possible. This is a simulation, not a professional rules engine. Each immutable Redis archive block holds 1,440 seeded ball codes, one per sequence. Index zero in block k represents sequence 1440k + 1. Each code is the last hex digit of the original 32-bit outcome seed. The Redis key krikbuzz:legacy-innings freezes the upgrade boundary. Earlier innings have 30 deliveries. New innings use 32 deliveries with one wide and one no-ball at seeded positions, a free hit and 30 legal balls. The archive reader joins adjacent blocks if necessary. cricket.js maps sequences in both directions and computes over boundaries, strike rotation and batter runs. Extra runs accrue to the team only. The clock gates access to future outcomes. Scheduled checks and reads create blocks as needed. Older missing blocks are materialized on replay. The live path can use the seed directly while a cache warms. AI wording is cached separately for one day and older replay uses factual templates. Instances can cache identical records and regenerate missing periods. The simulator uses a deterministic seed, so this is a demo rather than a game for prizes.
