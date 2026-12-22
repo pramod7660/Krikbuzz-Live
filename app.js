@@ -33,7 +33,7 @@ $('login').onsubmit=async e=>{
     account();$('modal').close();e.target.reset();$('authErr').textContent=''
   }catch(err){$('authErr').textContent=err.message}
 }
-function chip(b){return node('i',b.result,b.wicket?'out':b.runs>=4?'big':'')}
+function chip(b){return node('i',b.result,b.extra?'extra':b.wicket?'out':b.runs>=4?'big':'')}
 function list(id,items,empty){
   $(id).replaceChildren(...(items.length?items:[node('p',empty)]))
 }
@@ -43,6 +43,26 @@ function row(...children){
   return item
 }
 let displayed=0
+function trends(b){
+ const played=historyBalls.filter(x=>x.innings===b.innings)
+ const totals=new Map(played.map(x=>[x.over,x.overRuns]))
+ const max=Math.max(1,...totals.values())
+ $('extras').textContent=(b.extras||0)+' extras · '+played.filter(x=>x.wicket).length+' wickets'
+ $('trends').replaceChildren(...Array.from({length:5},(_,j)=>{
+  const n=totals.get(j+1)
+  const bar=node('b','')
+  bar.style.height=(n===undefined?2:Math.max(4,n/max*46))+'px'
+  if(n===undefined)bar.style.background='#dee8e2'
+  const col=node('div','',b.over===j+1&&!b.complete?'active':'')
+  col.append(node('span',n??'–'),bar,node('small','Ov '+(j+1)))
+  return col
+ }))
+ const need=b.target-b.total
+ $('context').textContent=b.target?
+  (b.ended?(need===1?'Match tied':need<=0?'Mumbai Tide win':'Hyderabad Hawks win by '+(need-1)+(need===2?' run':' runs')):
+  'Target '+b.target+' · '+(need>0?need+' to win':'Mumbai lead · playing out five overs')):
+  'Setting the target · '+b.overRuns+' this over'
+}
 function render(){
   const b=current()
   if(!b)return
@@ -60,6 +80,7 @@ function render(){
     button.disabled=!!picks[b.nextPick]
     button.setAttribute('aria-pressed',String(button.textContent===picks[b.nextPick]))
   }
+  trends(b)
   $('team').textContent=b.team+' · Innings '+b.innings
   $('score').textContent=b.total+'/'+b.wickets
   $('overs').textContent=b.overs+' ov · RR '+b.runRate.toFixed(2)
@@ -86,8 +107,18 @@ function recap(event){
 if('Notification' in window&&'PushManager' in window&&'serviceWorker' in navigator){
  const button=$('alerts')
  button.hidden=false
- const label=on=>{button.textContent=on?'Turn off wicket alerts':'Enable wicket alerts'}
+ const label=on=>{$('pushTest').hidden=!on;button.textContent=on?'Turn off wicket alerts':'Enable wicket alerts'}
  navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>label(!!sub)).catch(fail)
+ $('pushTest').onclick=async()=>{
+  if(!session)return $('modal').showModal()
+  try{
+   const reg=await navigator.serviceWorker.ready
+   const sub=await reg.pushManager.getSubscription()
+   if(!sub)throw Error('Enable alerts on this device first.')
+   await api(base+'push-test',{subscription:sub.toJSON()})
+   $('pushResult').textContent='Close this tab now. A test alert is scheduled in 12 seconds.'
+  }catch(e){$('pushResult').textContent=e.message}
+ }
  button.onclick=async()=>{
   if(!session)return $('modal').showModal()
   button.disabled=true
@@ -141,7 +172,7 @@ $('ask').onsubmit=async e=>{
   const r=await action('ask',{question:e.target.elements[0].value})
   $('answer').textContent=r?.answer||''
 }
-$('sample').onclick=()=>{$('ask').elements[0].value=$('sample').textContent;$('ask').requestSubmit()}
+for(const btn of $('quick').children)btn.onclick=()=>{$('ask').elements[0].value=btn.textContent;$('ask').requestSubmit()}
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
 if(Speech){
   $('mic').hidden=false
@@ -159,7 +190,18 @@ if(Speech){
   }
 }
 render()
+let attempt=0,reconnectTimer,liveSocket,connecting=false
+$('ops').ontoggle=async()=>{
+ if(!$('ops').open)return
+ $('diagnostics').textContent='Checking…'
+ try{
+  const d=await api(base+'status')
+  $('diagnostics').textContent='Server ball '+d.seq+' · Redis read '+d.redisMs+' ms · Last wicket check '+(d.sweepLagBalls===null?'pending':Math.max(0,d.sweepLagBalls)+' deliveries ago')
+ }catch{$('diagnostics').textContent='Unavailable offline.'}
+}
 async function connect(){
+  if(connecting||liveSocket?.readyState<2)return
+  connecting=true
   try{
     const data=await api('/api/matches')
     $('mode').textContent=data.aiConfigured?'AI + fallback':'Local mode'
@@ -169,7 +211,10 @@ async function connect(){
       render()
     }
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?matchId=demo&since='+current().seq)
+    liveSocket=socket
+    const behind=Math.max(0,latest.seq-current().seq)
     socket.onopen=()=>{
+      $('replay').textContent=behind?'Catching up on '+behind+' deliveries…':''
       $('status').textContent='● Live'
       $('error').textContent=''
       async function highlights(tries=0){
@@ -186,7 +231,12 @@ async function connect(){
       const x=JSON.parse(e.data)
       if(x.type==='ball'){
         if(x.seq!==current().seq+1)return socket.close()
+        attempt=0
         historyBalls=[...historyBalls.slice(-39),x]
+        if(x.seq<latest.seq){if(x.seq%100===0)render();return}
+        if(behind&&x.seq===latest.seq)$('replay').textContent='Caught up · '+behind+' deliveries restored'
+        if(x.seq>latest.seq+3)$('replay').textContent=''
+        if(x.ai)$('mode').textContent='AI commentary'
         render()
         if(x.ended)setTimeout(()=>{if(socket.readyState===1)api(base+'summary').then(recap).catch(()=>{})},8000)
       }
@@ -199,11 +249,15 @@ async function connect(){
       if(x.type==='leaderboard')board(x.leaderboard)
     }
     socket.onclose=retry
-  }catch{retry()}
+  }catch{retry()}finally{connecting=false}
 }
 function retry(){
   $('status').textContent=current()?'Saved score · retrying':'Offline · retrying'
-  setTimeout(connect,2000)
+  clearTimeout(reconnectTimer)
+  reconnectTimer=setTimeout(connect,Math.min(15000,700*2**Math.min(attempt++,5))+Math.random()*600)
 }
+window.addEventListener('online',()=>{
+ if(!liveSocket||liveSocket.readyState===3){clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,Math.random()*500)}
+})
 connect()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')

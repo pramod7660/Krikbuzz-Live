@@ -2,7 +2,7 @@ import Redis from 'ioredis'
 import webpush from 'web-push'
 import {randomUUID,createHash} from 'node:crypto'
 const endpoint=process.env.REDIS_URL||process.env.KV_URL
-const topic='krikbuzz:demo:v4:'+(process.env.VERCEL_DEPLOYMENT_ID||'local')
+const topic='krikbuzz:demo:v5:'+(process.env.VERCEL_DEPLOYMENT_ID||'local')
 const origin='https://krikbuzz-live-roan.vercel.app'
 const group='krikbuzz:subscriptions'
 export const instance=randomUUID()
@@ -91,4 +91,19 @@ export async function scheduledCheck(seq,ball){
  await redis.set('krikbuzz:checked',seq)
  console.info('Wicket sweep complete',seq)
  return {checked:seq}
+}
+
+// Only deliver a test to a subscription already registered by this signed-in fan.
+export async function testAlert(uid,sub){
+ if(!sub||!valid(sub))return false
+ const id=createHash('sha256').update(uid+sub.endpoint).digest('hex')
+ const raw=await db().hget(group,id)
+ if(!raw)return false
+ if(!await db().set('krikbuzz:test:'+uid,1,'EX',60,'NX'))return false
+ const registered=JSON.parse(raw).sub
+ return {send:async()=>{
+  await new Promise(resolve=>setTimeout(resolve,12000))
+  if(!await db().hexists(group,id))return
+  await webpush.sendNotification(registered,JSON.stringify({title:'Krikbuzz Live · Test alert',body:'Wicket alerts are enabled on this device.',seq:'test'}),{TTL:120,urgency:'high',timeout:5000,vapidDetails:{subject:origin,publicKey:process.env.VAPID_PUBLIC_KEY,privateKey:process.env.VAPID_PRIVATE_KEY}})
+ }}
 }

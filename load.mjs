@@ -1,7 +1,9 @@
 import WebSocket from 'ws'
 const base=process.env.TEST_URL||'https://krikbuzz-live-roan.vercel.app'
 export async function probe(){
+ const begin=Date.now()
  const start=(await (await fetch(base+'/api/matches')).json()).matches[0].latest.seq
+ const readyAt=Date.now()
  const samples=[]
  const clients=[]
  let connected=0,gate=Infinity
@@ -28,7 +30,7 @@ export async function probe(){
   const ends=await Promise.all(Array.from({length:50},()=>watch(start)))
   const replay=await watch(start,true)
   samples.sort((a,b)=>a-b)
-  return {clients:50,deliveries:samples.length,start,end:ends[0],sameEnd:new Set(ends).size===1,replayThrough:replay,min:samples[0],p95:samples[237],max:samples.at(-1),late:samples.filter(x=>x>=1000).length}
+  return {bootstrapMs:readyAt-begin,openMs:gate-300-readyAt,clients:50,deliveries:samples.length,start,end:ends[0],sameEnd:new Set(ends).size===1,replayThrough:replay,min:samples[0],p95:samples[237],max:samples.at(-1),late:samples.filter(x=>x>=1000).length}
  }finally{for(const ws of clients)ws.terminate()}
 }
 if(process.argv[1]?.endsWith('/load.mjs')){

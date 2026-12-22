@@ -40,6 +40,31 @@ button:active{transform:scale(.98)}
 @keyframes arrive{from{opacity:.45;transform:translateY(5px)}}
 .fresh #score,.fresh #chips i:last-child,.fresh #balls .row:first-child{animation:arrive .32s ease-out}
 }
+
+body{background:linear-gradient(180deg,#e1eee7,#f5f7f4 580px);min-height:100vh}
+header{padding-bottom:4px}
+.hero{box-shadow:0 9px 24px #0a402018;position:relative;overflow:hidden}
+#context{font-weight:600;color:#dcfca9;margin:8px 0 0}
+#trends{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-items:end;min-height:98px;margin-bottom:14px}
+#trends>div{text-align:center;font-variant-numeric:tabular-nums}
+#trends b{display:block;border-radius:6px 6px 2px 2px;background:#167458;margin:4px auto;width:80%}
+#trends .active b{background:repeating-linear-gradient(135deg,#b6ee68 0 5px,#99df52 5px 9px)}
+#trends small{display:block}
+#insight{padding:16px 18px}
+#insight h2{margin:0;font-size:16px}
+#feed .row b{white-space:nowrap}
+#chips i.extra,.extra{background:#c4e4ff;color:#163660}
+#options button[aria-pressed=true]{opacity:1}
+#mode{max-width:48%;text-align:right}
+#replay{color:#536c64;font-size:13px;margin:8px 0}
+#replay:empty{display:none}
+#ops{padding:12px 0 24px;font-size:13px;color:#426054}
+summary{cursor:pointer;min-height:36px}
+#pushResult{margin:8px 0;overflow-wrap:anywhere}
+#quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+#quick button{font-size:13px;padding:8px}
+@media(min-width:850px){.hero{padding:26px 32px}.hero h1{margin-top:16px}.hero #chips{position:absolute;right:32px;bottom:78px}}
+@media(max-width:700px){#insight{order:-1}#predict{order:-2}#insight h2{font-size:15px}#insight small{font-size:12px}#trends{margin-bottom:0}#chips{gap:5px}#chips i{width:29px;height:29px}header{padding-bottom:12px}#status{font-size:12px}}
 </style>
 <header><strong>◒ Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></header>
 <main>
@@ -47,19 +72,20 @@ button:active{transform:scale(.98)}
 <div class="line"><small id="status" role="status">● Connecting</small><small>DEMO · 5 OVERS</small></div>
 <h1 id="team">Hyderabad Hawks vs Mumbai Tide</h1>
 <div aria-live="polite"><strong id="score">– / –</strong> &nbsp; <span id="overs">Loading…</span></div>
-<div id="chips"></div><div id="strip" aria-hidden="true"><div id="progress"></div></div><div id="remaining"></div>
+<div id="context"></div><div aria-label="Current over" id="chips"></div><div id="strip" aria-hidden="true"><div id="progress"></div></div><div id="remaining"></div>
 </section>
 <p id="error" role="alert"></p>
 <div class="grid"><div>
 <nav aria-label="Match views"><button aria-pressed="true" data-id="feed">Ball by ball</button><button data-id="fans">Fan chat</button><button data-id="table">Standings</button></nav>
-<section id="feed"><div class="line"><h2>Commentary</h2><small id="mode"></small></div><div id="balls">Waiting for play…</div></section>
+<section id="feed"><div class="line"><h2>Commentary</h2><small id="mode"></small></div><div id="replay" role="status"></div><div id="balls">Waiting for play…</div></section>
 <section hidden id="fans"><h2>Fan chat</h2><div id="chat"></div><form id="say"><input aria-label="Message" maxlength="280" required placeholder="Join the conversation"><button class="solid">Send</button></form></section>
 <section hidden id="table"><h2>Prediction leaderboard</h2><div id="ranks"></div></section></div>
 <aside>
-<section id="recap" hidden></section>
+<section id="insight"><div class="line"><h2>Runs by over</h2><small id="extras"></small></div><div id="trends" aria-label="Over totals"></div></section>
+<section id="recap"  hidden></section>
 <section id="predict"><h2>Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options"><button>0-5</button><button>6-10</button><button>11+</button></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
-<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="200" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><button id="sample">Who is the top scorer?</button></section>
-<section><h2>Batting · runs</h2><button id="alerts" hidden>Enable wicket alerts</button><div id="bat">Waiting for play…</div></section>
-</aside></div></main>
+<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="200" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><div id="quick"><button id="sample">Who is the top scorer?</button><button>How many extras?</button><button>What is the run rate?</button></div></section>
+<section><h2>Batting · runs</h2><button id="alerts" hidden>Enable wicket alerts</button><button hidden id="pushTest">Test alert</button><div id="pushResult" role="status"></div><div id="bat">Waiting for play…</div></section>
+</aside></div><details id="ops"><summary>Connection details</summary><div id="diagnostics" role="status"></div></details></main>
 <dialog id="modal"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login"><input name="name" placeholder="Display name" aria-label="Display name" maxlength="40" hidden><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" aria-label="Password" placeholder="Password (8+ characters)" minlength="8" required><button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>
 <script src="/app.js"></script></html>
