@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krikbuzz Live • Match centre</title>
+<meta name="theme-color" content="#102a26"><link rel="manifest" href="/app.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ef;color:#122c28;font:15px system-ui}main,header{max-width:1050px;margin:auto;padding:16px}header,.line,form,nav{display:flex;align-items:center;gap:8px;justify-content:space-between}
+header{padding-block:21px;font-size:22px;letter-spacing:-1px}em{color:#087954}button,input{font:inherit;padding:11px;border:1px solid #d4ddd6;border-radius:12px;background:white;color:inherit;min-width:0}button{font-weight:650;font-size:14px;cursor:pointer}button:hover,button[aria-pressed=true],.solid{background:#123c32;color:white}button:disabled{opacity:.6}input{width:100%}
+section,dialog{padding:20px;border-radius:21px;background:white;border:1px solid #dee5de;margin-bottom:16px;color:inherit}dialog{margin:auto;width:min(94%,400px)}dialog::backdrop{background:#071c1acc}dialog form{display:grid;grid-template-columns:100%}
+.hero{background:radial-gradient(circle at 94% 122%,#b6fb56 0 6%,transparent 6.2%),repeating-radial-gradient(circle at 94% 122%,transparent 0 31px,#96f6b220 32px 33px),linear-gradient(120deg,#082624,#116249);color:white;padding:26px}
+small,#mode{color:#536c64;font-size:13px}.hero small{color:#d6ede1}#status{color:#c1fc74}h1,h2,p{margin:0 0 14px}h1{margin-top:22px;font-size:22px}h2{font-size:18px}#score{font-size:clamp(47px,8vw,72px);letter-spacing:-3px;line-height:1.1}#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;min-height:33px}
+i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#e9efec;color:#16302a;font:bold 14px system-ui;flex:none}.big{background:#bcf870}.out{background:#ffae99}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf0ee;overflow-wrap:anywhere}.row b{margin-left:auto}nav{margin-bottom:16px}nav button,.line button{flex:1}#chat{max-height:300px;overflow:auto}#chat p{overflow-wrap:anywhere}.note{font-size:14px;color:#46645a;margin-top:12px}#answer{margin-top:14px}#error{color:#ae351b}#authErr{color:#aa3526}#account{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){.grid{display:flex;flex-direction:column;gap:0}aside{display:contents}#predict{order:-1}main{padding:0 10px}section,.hero{padding:16px}nav button{padding:10px 5px}.row{font-size:14px}}
+</style>
+<header><strong>◒ Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></header>
+<main>
+<section class="hero">
+<div class="line"><small id="status" role="status">● Connecting</small><small>DEMO · 5 OVERS</small></div>
+<h1 id="team">Hyderabad Hawks vs Mumbai Tide</h1>
+<div aria-live="polite"><strong id="score">– / –</strong> &nbsp; <span id="overs">Loading…</span></div>
+<div id="chips"></div>
+</section>
+<p id="error" role="alert"></p>
+<div class="grid"><div>
+<nav aria-label="Match views"><button aria-pressed="true" data-id="feed">Ball by ball</button><button data-id="fans">Fan chat</button><button data-id="table">Standings</button></nav>
+<section id="feed"><div class="line"><h2>Commentary</h2><small id="mode"></small></div><div id="balls">Waiting for play…</div></section>
+<section hidden id="fans"><h2>Fan chat</h2><div id="chat"></div><form id="say"><input aria-label="Message" maxlength="280" required placeholder="Join the conversation"><button class="solid">Send</button></form></section>
+<section hidden id="table"><h2>Prediction leaderboard</h2><div id="ranks"></div></section></div>
+<aside>
+<section id="predict"><h2>Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options"><button>0-5</button><button>6-10</button><button>11+</button></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
+<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="280" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><button id="sample">Who is the top scorer?</button></section>
+<section><h2>Batting · runs</h2><div id="bat">Waiting for play…</div></section>
+</aside></div></main>
+<dialog id="modal"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login"><input name="name" placeholder="Display name" aria-label="Display name" maxlength="40" hidden><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" aria-label="Password" placeholder="Password (8+ characters)" minlength="8" required><button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>
+<script src="/app.js"></script></html>
