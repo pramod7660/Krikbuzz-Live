@@ -1,21 +1,19 @@
-# Walkthrough
+# Production walkthrough
 
-## One source of truth
+## State and reconnect
 
-One aiohttp event loop owns demo, the simulator and SQLite in WAL mode. Every 2.5 seconds cricket.delivery creates a new snapshot from the previous one. One transaction stores the event and settles predictions before fan-out. The latest persisted snapshot resumes the sequence after restart. Teams alternate independent five-over innings. There is no chase. Wides and no-balls add one without advancing legal balls. Overs are quotient and remainder by six. Run rate is runs times six divided by legal deliveries, zero before the first legal delivery.
+api/live.js exports the HTTP and WebSocket server from match.js. vercel.json preserves public API paths. The simulator derives the current sequence from a stored epoch, a 2500 ms period and an admin-controlled offset. Five-over innings alternate with no chase, extras or ties to real cricket. Each innings is generated deterministically and persisted as a private JSON array of 30 sequenced delivery records before serving. Inactive intervals are materialized on replay. Instances can cache identical records and regenerate missing periods. The simulator uses a deterministic seed, so this is a demo rather than a game for prizes.
 
-## Replay
+A socket advances one cursor through the stored records, yielding after 100 events or when buffered data is high. Another pass recalculates the head, so arrivals during replay follow earlier balls. The UI saves 40 events and reconnects from the most recent sequence. The API streams long histories. Expiring functions are expected to reconnect.
 
-The client stores the latest 40 balls locally. On a cold visit it fetches a recent window. On reconnect it sends the last sequence to /ws?matchId=demo&since=N. The server captures a high-water mark and registers the queue without yielding. A single sender streams N+1 through that mark from SQLite, then drains the queue in FIFO order. A gap causes another reconnect. Each socket has a bounded queue. A slow consumer eventually disconnects and replays. Commentary is a separate update keyed by sequence. Chat history and standings refresh after reconnect. The sequence guarantee applies to balls only.
+## Auth and contention
 
-## Contention and roles
+Users have salted scrypt password hashes. Random bearer sessions are stored by digest for 24 hours. Public signup always assigns fan. Simulation requires the server-only admin bearer secret. Chat and predictions share a private Blob with conditional ETag writes. Conflicts trigger a fresh read and validation before retry. One pick per user and ending sequence is accepted while the target is next. Bucket distance awards 10, 3 or 0 points. Scores derive from deterministic final over data. A separate per-user sliding window limits chat attempts. The last 100 messages are retained. Cross-instance chat and standings are refreshed on ball boundaries.
 
-The only eligible target is nextPick, a one-based innings and over. The first delivery including an extra locks an over. Checking eligibility and inserting have no await between them. A composite primary key prevents duplicate picks. Bucket distance 0, 1 or 2 earns 10, 3 or 0. A shortened final over settles on all-out. Pending picks for unplayed overs are void. Leaderboard totals accumulate across innings. Passwords use salted PBKDF2. Session tokens expire after 24 hours and only their hashes are stored. Protected requests re-read the role. Rate limiting is per process. Add edge limits for signup and login before exposing the service widely.
+## AI
 
-## Grounding
-
-The model classifies a question into a small set of allowed intents. Only Python formats answers using the stored snapshot, so model output cannot directly introduce a number. Unsupported labels are refused. Intent classification can still pick the wrong fact. Commentary runs after publication, with only delivery outcome fields. A result cue and length filter reject common mistakes, but cannot prove all generated language is accurate. The fallback line remains on rejection. Moderation combines a local filter with a model verdict. No provider credentials are sent to the browser.
+ai.js uses the configured server provider. The model selects one approved cricket call per outcome in an innings batch. Each choice is restricted to the actual outcome. The server inserts the batter name and publishes updates separately. The innings summary selects three overs and renders their stored totals. Ask classifies the question into an allowlist and formats facts from a delivery snapshot. Model prose never supplies a statistic. Misclassification is still possible. Moderation rejects insults locally or by model decision and fails closed if unavailable.
 
 ## At 100,000 fans
 
-One process would run out of connection, CPU or network capacity. Repeated JSON serialization, SQLite writes, full history reads and leaderboard scans compete with fan-out. Measure event-loop delay, queue depth, commit latency, egress and provider errors. Move durable events and unique picks to PostgreSQL. Elect one fenced simulator writer per match. Publish committed sequence IDs through Redis to multiple socket workers. Subscribe before replay, deduplicate by sequence, and backfill gaps from storage because pub/sub is not durable. Share rate limits and cache serialized frames. Use a durable worker queue for commentary retries. This version has no Redis cluster, wicket push or AI innings recap.
+The shared fan object, repeated reads and per-socket serialization will bottleneck. Move picks to a transactional database with unique keys and server-side deadlines. Use shared rate limits, indexed aggregates and Redis pub/sub between regional hubs. Keep durable cursor replay because pub/sub can lose events. This build uses Blob coordination, not Redis. Track connection startup separately from p95 delivery delay. Provider quotas, function duration and Blob operation limits require monitoring.

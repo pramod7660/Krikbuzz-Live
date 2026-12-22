@@ -63,6 +63,19 @@ function chat(data){
   list('chat',items.map(x=>node('p',x.name+' · '+x.text)),'Start the conversation.')
   $('chat').scrollTop=$('chat').scrollHeight
 }
+function recap(event){
+  if(!event.highlights)return
+  $('recap').hidden=false
+  $('recap').replaceChildren(node('small','AI highlights · Innings '+event.innings),node('h2',event.title),...event.highlights.map(t=>node('p',t)))
+}
+if('Notification' in window && 'serviceWorker' in navigator){
+  $('alerts').hidden=false
+  $('alerts').onclick=async()=>{
+    const enabled=await Notification.requestPermission()==='granted'
+    localStorage.alerts=enabled?'yes':'no'
+    $('alerts').textContent=enabled?'Wicket alerts on':'Notifications blocked'
+  }
+}
 function fail(err){$('error').textContent=err.message}
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{
   for(const elem of document.querySelectorAll('nav button')){
@@ -119,6 +132,7 @@ async function connect(){
     socket.onopen=()=>{
       $('status').textContent='● Live'
       $('error').textContent=''
+      api(base+'summary').then(recap).catch(()=>{})
       api(base+'chat').then(r=>chat(r.chat)).catch(fail)
       api(base+'leaderboard').then(r=>board(r.leaderboard)).catch(fail)
     }
@@ -126,13 +140,17 @@ async function connect(){
       const x=JSON.parse(e.data)
       if(x.type==='ball'){
         if(x.seq!==current().seq+1)return socket.close()
+        if(x.wicket&&localStorage.alerts==='yes'&&Date.now()-x.ts<4000&&'serviceWorker' in navigator){
+          navigator.serviceWorker.ready.then(r=>r.showNotification('Wicket! '+x.team,{body:x.commentary,tag:'wicket-'+x.seq})).catch(()=>{})
+        }
         historyBalls=[...historyBalls.slice(-39),x]
         render()
       }
       if(x.type==='commentary'){
         const ball=historyBalls.find(b=>b.seq===x.seq)
-        if(ball){ball.commentary=x.commentary;render()}
+        if(ball){$('mode').textContent='AI commentary';ball.commentary=x.commentary;render()}
       }
+      if(x.type==='summary')recap(x)
       if(x.type==='chat')chat([x])
       if(x.type==='leaderboard')board(x.leaderboard)
     }

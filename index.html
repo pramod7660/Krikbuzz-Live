@@ -27,9 +27,10 @@ i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50
 <section hidden id="fans"><h2>Fan chat</h2><div id="chat"></div><form id="say"><input aria-label="Message" maxlength="280" required placeholder="Join the conversation"><button class="solid">Send</button></form></section>
 <section hidden id="table"><h2>Prediction leaderboard</h2><div id="ranks"></div></section></div>
 <aside>
+<section id="recap" hidden></section>
 <section id="predict"><h2>Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options"><button>0-5</button><button>6-10</button><button>11+</button></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
 <section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="280" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><button id="sample">Who is the top scorer?</button></section>
-<section><h2>Batting · runs</h2><div id="bat">Waiting for play…</div></section>
+<section><h2>Batting · runs</h2><button id="alerts" hidden>Enable wicket alerts</button><div id="bat">Waiting for play…</div></section>
 </aside></div></main>
 <dialog id="modal"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login"><input name="name" placeholder="Display name" aria-label="Display name" maxlength="40" hidden><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" aria-label="Password" placeholder="Password (8+ characters)" minlength="8" required><button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>
 <script src="/app.js"></script></html>

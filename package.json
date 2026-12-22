@@ -1,0 +1,1 @@
+{"type":"module","dependencies":{"@vercel/functions":"latest","@vercel/oidc":"latest","@vercel/blob":"latest","ws":"^8.18.3"}}
