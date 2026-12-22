@@ -16,4 +16,12 @@ ai.js uses the configured server provider. The model selects one approved cricke
 
 ## At 100,000 fans
 
-The shared fan object, repeated reads and per-socket serialization will bottleneck. Move picks to a transactional database with unique keys and server-side deadlines. Use shared rate limits, indexed aggregates and Redis pub/sub between regional hubs. Keep durable cursor replay because pub/sub can lose events. This build uses Blob coordination, not Redis. Track connection startup separately from p95 delivery delay. Provider quotas, function duration and Blob operation limits require monitoring.
+The shared fan object, repeated reads and per-socket serialization will bottleneck. Move picks to a transactional database with unique keys and server-side deadlines. Use indexed aggregates and partition Redis channels by match. Keep durable cursor replay because pub/sub can lose events. Track connection startup separately from p95 delivery delay. Provider quotas, function duration and Blob operation limits require monitoring.
+
+## Redis fan-out
+
+The /ws and /api/relay entry points run the same server in separate functions. Each active instance subscribes once with a dedicated TLS connection. Other instances receive chat, administrative clock advances and over boundaries on the demo channel. Local clocks release individual balls from the same durable innings data to avoid a Redis command for every socket and ball. Missed publications are recoverable through sequence replay. Socket probes with proof=1 report anonymous instance IDs and Redis peer acknowledgements. Client input cannot publish arbitrary events. Pub/sub is best effort. The free Redis quota can be exhausted under sustained traffic.
+
+## Background notifications
+
+The service worker receives encrypted Web Push messages even when the page is closed and opens the scoreboard on tap. Only signed-in fans can register. The backend limits endpoints to recognized push services, saves subscriptions in Redis and removes expired endpoints. An expiring SET NX claim prevents duplicate sends for a sequence. Active hubs dispatch on wickets. An authenticated QStash sweep checks the recent sequence range when no hub is active. Push delivery is best effort with a 150-second TTL and depends on OS notification settings. The offline sweep can lag by two minutes plus provider delay.

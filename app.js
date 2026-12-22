@@ -68,13 +68,33 @@ function recap(event){
   $('recap').hidden=false
   $('recap').replaceChildren(node('small','AI highlights · Innings '+event.innings),node('h2',event.title),...event.highlights.map(t=>node('p',t)))
 }
-if('Notification' in window && 'serviceWorker' in navigator){
-  $('alerts').hidden=false
-  $('alerts').onclick=async()=>{
-    const enabled=await Notification.requestPermission()==='granted'
-    localStorage.alerts=enabled?'yes':'no'
-    $('alerts').textContent=enabled?'Wicket alerts on':'Notifications blocked'
-  }
+if('Notification' in window&&'PushManager' in window&&'serviceWorker' in navigator){
+ const button=$('alerts')
+ button.hidden=false
+ const label=on=>{button.textContent=on?'Turn off wicket alerts':'Enable wicket alerts'}
+ navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>label(!!sub)).catch(fail)
+ button.onclick=async()=>{
+  if(!session)return $('modal').showModal()
+  button.disabled=true
+  try{
+   const permission=await Notification.requestPermission()
+   if(permission!=='granted')throw Error('Allow notifications in your browser settings.')
+   const {pushManager}=await navigator.serviceWorker.ready
+   let sub=await pushManager.getSubscription()
+   if(sub){
+    await api(base+'push',{subscription:sub.toJSON(),remove:true})
+    await sub.unsubscribe()
+    label(false)
+   }else{
+    const {key}=await api(base+'push-key')
+    const applicationServerKey=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))
+    sub=await pushManager.subscribe({userVisibleOnly:true,applicationServerKey})
+    try{await api(base+'push',{subscription:sub.toJSON()})}
+    catch(error){await sub.unsubscribe();throw error}
+    label(true)
+   }
+  }catch(error){fail(error)}finally{button.disabled=false}
+ }
 }
 function fail(err){$('error').textContent=err.message}
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{
@@ -140,9 +160,6 @@ async function connect(){
       const x=JSON.parse(e.data)
       if(x.type==='ball'){
         if(x.seq!==current().seq+1)return socket.close()
-        if(x.wicket&&localStorage.alerts==='yes'&&Date.now()-x.ts<4000&&'serviceWorker' in navigator){
-          navigator.serviceWorker.ready.then(r=>r.showNotification('Wicket! '+x.team,{body:x.commentary,tag:'wicket-'+x.seq})).catch(()=>{})
-        }
         historyBalls=[...historyBalls.slice(-39),x]
         render()
       }

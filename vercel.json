@@ -1,1 +1,15 @@
-{"regions":["bom1"],"rewrites":[{"source":"/ws","destination":"/api/live"},{"source":"/api/:path((?!live$).*)","destination":"/api/live"}]}
+{
+  "regions": [
+    "bom1"
+  ],
+  "rewrites": [
+    {
+      "source": "/ws",
+      "destination": "/api/live"
+    },
+    {
+      "source": "/api/:path((?!live$|relay$).*)",
+      "destination": "/api/live"
+    }
+  ]
+}

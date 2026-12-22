@@ -1,1 +1,11 @@
-{"type":"module","dependencies":{"@vercel/functions":"latest","@vercel/oidc":"latest","@vercel/blob":"latest","ws":"^8.18.3"}}
+{
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "latest",
+    "@vercel/oidc": "latest",
+    "@vercel/blob": "latest",
+    "ws": "^8.18.3",
+    "ioredis": "^5.6.1",
+    "web-push": "^3.6.7"
+  }
+}
