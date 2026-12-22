@@ -96,7 +96,7 @@ async function prepare(inn){
  if(inflight.has(inn))return inflight.get(inn)
  const task=(async()=>{
   const path='innings/v2/'+inn+'.json'
-  let data=(await read(path)).data
+  let data=(await read('calls/v1/'+inn+'.json')).data||(await read(path)).data
   if(!data){
    const list=round(inn)
    try{await write(path,list);data=list}catch(e){data=(await read(path)).data;if(!data)throw e}
@@ -134,24 +134,29 @@ async function commentary(inn){
  if(writing.has(inn)||attempted.has(inn))return
  attempted.add(inn)
  writing.add(inn)
+ let stage='load'
  try{
   const list=await prepare(inn)
   if(list[0].ai)return
   const path='innings/v2/'+inn+'.json'
-  const {data,tag}=await read(path)
-  if(!data[0].ai){
-   const reply=await model('Act as cricket commentator. For each of the 30 outcomes choose an appropriate phrasing from its options. Output exactly 30 space separated indices (0, 1 or 2), one per delivery. No explanations.',{options:cues,outcomes:data.map(b=>b.result)})
+  const aiPath='calls/v1/'+inn+'.json'
+  let data=(await read(aiPath)).data
+  if(!data){
+   data=list.map(b=>({...b}))
+   stage='model'
+   const reply=await model('For each delivery choose one cricket commentary phrase index using only its outcome. Return 30 space separated digits, one for each ball. Use 0, 1 or 2. No explanation.',{options:cues,outcomes:data.map(b=>b.result)})
    const choices=reply.replace(/[^012]/g,'')
-   if(choices.length<30)throw Error('empty response')
+   if(!choices.length)throw Error('empty response')
    data.forEach((b,i)=>{
     b.commentary=b.batter+' · '+cues[b.result][Number(choices[i%choices.length])]
     b.ai=true
    })
-   await write(path,data,tag)
+   stage='write'
+   try{await write(aiPath,data)}catch(err){data=(await read(aiPath)).data;if(!data)throw err}
   }
   saved.set(inn,data)
   for(const b of data)if(b.seq<=current())broadcast({type:'commentary',seq:b.seq,commentary:b.commentary})
- }catch(e){console.warn('Commentary unavailable',e.name)}
+ }catch(e){setTimeout(()=>attempted.delete(inn),15000);console.warn('Commentary unavailable',e.name,e.message==='empty response'?'invalid choice':stage)}
  finally{writing.delete(inn)}
 }
 async function stored(seq){
@@ -185,7 +190,10 @@ async function route(req,res){
  if(path.startsWith('/api/auth/'))return handlePost(req,path)
  await refresh()
  const s=current(),latest=await stored(s)
- if(!latest.ai&&path==='/api/matches')waitUntil(commentary(latest.innings))
+ if(path==='/api/matches'){
+  if(!latest.ai)waitUntil(commentary(latest.innings))
+  if(latest.innings>1)waitUntil(summary(latest.innings-1))
+ }
  if(path!=='/api/matches'&&!path.startsWith('/api/matches/demo/'))reject(404,'Match not found')
  if(path==='/api/matches')return {matches:[{id:'demo',status:'live',latest}],aiConfigured:!!latest.ai}
  const action=path.split('/').pop()
@@ -295,9 +303,9 @@ hub.on('connection',async(ws,req)=>{
    if(ws.readyState!==1)return
    ws.send(JSON.stringify({...b,ts:b.ts-offset*2500}))
    if(cursor===end){
-    if(!b.ai)commentary(b.innings)
-    if(b.ended)summary(b.innings)
-    if(cursor%30===25)commentary(b.innings+1)
+    if(!b.ai)waitUntil(commentary(b.innings))
+    if(b.ended)waitUntil(summary(b.innings))
+    if(cursor%30===25)waitUntil(commentary(b.innings+1))
    }
   }
   if(count&&cursor===end)sync().catch(()=>{})
