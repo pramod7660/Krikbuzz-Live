@@ -38,7 +38,7 @@ node --test scoring.test.mjs contract.test.mjs
 | M4 Predictions | Redis checks the deadline and record version atomically. Concurrent live requests produced one 200 and one 409. |
 | M5 Chat | Five attempts per ten seconds. Live dry-run model accepted a friendly message and rejected abuse with 422. Rate limit tested locally. |
 | M6 AI | Model selects grounded phrases and intent labels. Server computes statistics. Model availability depends on quota. |
-| M7 Interface | Chromium checked at six widths from 320 to 1280 px. Manual assistive technology review remains open. |
+| M7 Interface | Chromium checked at eight widths from 320 to 1280 px. Manual assistive technology review remains open. |
 | G1 and G2 | Two hubs exchanged Redis acknowledgements. Three highlights checked against delivery records. |
 | Bonus | Offline reload and reconnect passed. Speech transcript simulated. Physical microphone and closed-tab Android push receipt remain unverified. |
 
@@ -65,6 +65,7 @@ Use `demo` for `:id` and `<id>`. Authenticated requests carry `Authorization: Be
 | Date (IST) | Assistance | Verification |
 | --- | --- | --- |
 | 22 Dec 2026 | ChatGPT / Codex assisted with implementation, refactoring, testing, deployment and documentation. Work included replay, Redis, legal-ball accounting, AI guardrails, mobile UI and push. | Node fixtures, live endpoint checks, Redis peer test, Chromium and WebSocket load tests. |
+| 23 Dec 2026 | Codex assisted with keyboard tabs, dialog focus, mobile sizing, optional score announcements, offline updates and chat scroll recovery. | Node regression tests and Chromium accessibility checks with axe. |
 | Runtime | Groq selects delivery phrases, classifies match questions, evaluates chat and selects highlight overs. | The server supplies scores and filters output. Unsupported questions are refused. Chat fails closed during an outage. |
 
 AI assistance included substantial code generation. This is a usage summary, not a complete prompt transcript. No provider credentials are required for the offline test suite.
@@ -76,6 +77,19 @@ AI assistance included substantial code generation. This is a usage summary, not
 3. Ask “How many extras?” and then “Who will win tomorrow?” to compare a stored answer with a refusal.
 4. Allow the service worker to install. Reload offline and reconnect to see the missed deliveries restored.
 5. On a supported phone, enable wicket alerts and tap Test alert. Close the tab within 12 seconds. The test targets the registered device, at most once per minute per account. Delivery depends on browser and OS settings.
+
+## Accessibility and mobile controls
+
+Press Tab for the skip link. Use Left, Right, Home and End to change the match view. Escape dismisses the sign-in dialog. **Pause score** freezes the visible score and commentary while the connection keeps receiving deliveries. Predictions resume with the score. **Announce scores** opts into spoken score updates through a screen reader. Fan chat preserves your reading position while new messages arrive.
+
+Run the browser checks with Node 24 and an installed Chromium browser in a disposable checkout.
+
+```sh
+npm install --no-save playwright-core@1.53.2 axe-core@4.10.3
+CHROME_PATH=/path/to/chromium node accessibility.mjs
+```
+
+The browser test opens the live site in a new session. Its synthetic chat messages stay in that browser. Automated rules cannot verify physical device gestures, screen-reader pronunciation or all WCAG criteria.
 
 ## Verification
 

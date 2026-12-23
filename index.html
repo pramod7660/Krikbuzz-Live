@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>Krikbuzz Live • Match centre</title>
 <meta name="theme-color" content="#102a26"><link rel="manifest" href="/app.webmanifest">
 <style>
@@ -10,7 +10,7 @@ section,dialog{padding:20px;border-radius:21px;background:white;border:1px solid
 small,#mode{color:#536c64;font-size:13px}.hero small{color:#d6ede1}#status{color:#c1fc74}h1,h2,p{margin:0 0 14px}h1{margin-top:22px;font-size:22px}h2{font-size:18px}#score{font-size:clamp(47px,8vw,72px);letter-spacing:-3px;line-height:1.1}#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;min-height:33px}
 i{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#e9efec;color:#16302a;font:bold 14px system-ui;flex:none}.big{background:#bcf870}.out{background:#ffae99}
 .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf0ee;overflow-wrap:anywhere}.row b{margin-left:auto}nav{margin-bottom:16px}nav button,.line button{flex:1}#chat{max-height:300px;overflow:auto}#chat p{overflow-wrap:anywhere}.note{font-size:14px;color:#46645a;margin-top:12px}#answer{margin-top:14px}#error{color:#ae351b}#authErr{color:#aa3526}#account{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:700px){.grid{display:flex;flex-direction:column;gap:0}aside{display:contents}#predict{order:-1}main{padding:0 10px}section,.hero{padding:16px}nav button{padding:10px 5px}.row{font-size:14px}}
+@media(max-width:700px){.grid{display:flex;flex-direction:column;gap:0}aside{display:contents}main{padding:0 10px}section,.hero{padding:16px}nav button{padding:10px 5px}.row{font-size:14px}}
 
 :focus-visible{outline:3px solid #108669;outline-offset:3px}
 button{min-height:44px;touch-action:manipulation}
@@ -64,28 +64,100 @@ summary{cursor:pointer;min-height:36px}
 #quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 #quick button{font-size:13px;padding:8px}
 @media(min-width:850px){.hero{padding:26px 32px}.hero h1{margin-top:16px}.hero #chips{position:absolute;right:32px;bottom:78px}}
-@media(max-width:700px){#insight{order:-1}#predict{order:-2}#insight h2{font-size:15px}#insight small{font-size:12px}#trends{margin-bottom:0}#chips{gap:5px}#chips i{width:29px;height:29px}header{padding-bottom:12px}#status{font-size:12px}}
+@media(max-width:700px){#insight h2{font-size:15px}#insight small{font-size:12px}#trends{margin-bottom:0}#chips{gap:5px}#chips i{width:29px;height:29px}header{padding-bottom:12px}#status{font-size:12px}}
+
+.sr,.skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus{display:block;padding:14px;background:white;color:#084435}
+:focus-visible{outline:3px solid #005dcc;outline-offset:2px;box-shadow:0 0 0 2px white}
+.hero :focus-visible{outline-color:#defe98;box-shadow:none}
+[hidden]{display:none!important}
+html{scroll-padding-top:76px}
+main:focus{outline:none}
+button,summary,input,.tools label{min-width:44px;min-height:44px}
+input{min-width:0;border-color:#657a73}
+input::placeholder{color:#52665e;opacity:1}
+label{font-weight:600;font-size:14px}
+#say,#ask{margin-top:7px}
+#switch,#submit{width:100%;margin-top:6px}
+dialog{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+dialog h2{margin:0}
+#authErr{overflow-wrap:anywhere;margin:8px 0}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.tools button,.tools label{font-size:14px;color:white}
+.tools button{background:#113c35;border:1px solid #94bdb2}
+.tools label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.tools input{width:18px;height:18px;min-height:18px;accent-color:#bef979;margin:0}
+.hero{background:repeating-radial-gradient(circle at 94% 122%,transparent 0 31px,#96f6b21a 32px 33px),linear-gradient(120deg,#082624,#0e503c)}
+#status{overflow-wrap:anywhere}
+.hero .line small:last-child{flex:none}
+#newChat{margin:4px 0 12px;display:block}
+#chat{max-height:min(35dvh,300px);padding:4px}
+#chat p{line-height:1.55}
+#options button[aria-disabled=true]{cursor:default}
+#options button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+nav [aria-selected=true]{background:#123c32;color:white;text-decoration:underline;text-underline-offset:4px}
+nav button{border-color:#63796f}
+summary{cursor:pointer;padding-block:12px}
+.grid>*{min-width:0}
+@media(min-width:701px){
+.grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:auto 1fr;row-gap:0}
+.views{grid-column:1;grid-row:1/3}
+#predict,aside{grid-column:2}
+#ask{flex-wrap:wrap}#ask input{flex:1 0 100%}#ask button{flex:1}
+}
+@media(max-width:700px){
+header,main{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+main{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.tools{gap:8px}.tools button,.tools label{font-size:13px}.tools button{padding:8px}
+#chips{min-height:29px}nav{gap:5px}nav button{padding-inline:3px}
+nav [role=tab]{overflow-wrap:anywhere}
+#feed .line,#insight .line{flex-wrap:wrap}
+#mode{font-size:12px}
+#context{font-size:14px}
+}
+@media(max-width:359px){.hero,section{padding:12px}.tools{justify-content:space-between}.tools button,.tools label{font-size:12px}}
+@media(max-height:470px){nav{position:static}html{scroll-padding-top:6px}}
+@media(forced-colors:active){button[aria-selected=true],button[aria-pressed=true]{border:3px solid Highlight}}
+.inline-error{color:#982d1a;font-weight:600;overflow-wrap:anywhere}
+.inline-error:not(:empty){margin-block:10px}
+#options button[aria-disabled=true]:not([aria-pressed=true]){background:#eff2f0;color:#42584f}
+.tools input{padding:0}
+#status{min-width:0}
+#chat{overflow-anchor:none}
+#authErr:empty{margin:0}
+@media(max-width:480px){.hero .line,.tools{flex-wrap:wrap}#remaining{font-size:13px}}
 </style>
-<header><strong>◒ Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></header>
-<main>
-<section class="hero">
+<body><a class="skip" href="#main">Skip to match</a>
+<header><strong>◒ Krikbuzz <em>Live</em></strong><button id="account" aria-haspopup="dialog">Sign in</button></header>
+<main id="main" tabindex="-1">
+<section class="hero" aria-labelledby="team">
 <div class="line"><small id="status" role="status">● Connecting</small><small>DEMO · 5 OVERS</small></div>
 <h1 id="team">Hyderabad Hawks vs Mumbai Tide</h1>
-<div aria-live="polite"><strong id="score">– / –</strong> &nbsp; <span id="overs">Loading…</span></div>
-<div id="context"></div><div aria-label="Current over" id="chips"></div><div id="strip" aria-hidden="true"><div id="progress"></div></div><div id="remaining"></div>
+<div><strong id="score">– / –</strong> &nbsp; <span id="overs">Loading…</span></div>
+<div id="context"></div><div role="group" aria-label="Current over" id="chips"></div><div id="strip" aria-hidden="true"><div id="progress"></div></div><div id="remaining"></div>
+<div class="tools"><button id="pause">Pause score</button><label><input type="checkbox" id="announce"> Announce scores</label></div>
+<div id="spoken" class="sr" role="status" aria-atomic="true"></div>
 </section>
 <p id="error" role="alert"></p>
-<div class="grid"><div>
-<nav aria-label="Match views"><button aria-pressed="true" data-id="feed">Ball by ball</button><button data-id="fans">Fan chat</button><button data-id="table">Standings</button></nav>
-<section id="feed"><div class="line"><h2>Commentary</h2><small id="mode"></small></div><div id="replay" role="status"></div><div id="balls">Waiting for play…</div></section>
-<section hidden id="fans"><h2>Fan chat</h2><div id="chat"></div><form id="say"><input aria-label="Message" maxlength="280" required placeholder="Join the conversation"><button class="solid">Send</button></form></section>
-<section hidden id="table"><h2>Prediction leaderboard</h2><div id="ranks"></div></section></div>
+<div class="grid"><section id="predict"><h2 id="predictionTitle">Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options" role="group" aria-labelledby="predictionTitle target" aria-describedby="pick"><button disabled>0-5</button><button disabled>6-10</button><button disabled>11+</button></div><div class="inline-error" role="alert" id="predictionsError"></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
+<div class="views">
+<nav role="tablist" aria-label="Match views"><button role="tab" id="tab-feed" aria-controls="feed" aria-selected="true" tabindex="0" data-id="feed">Ball by ball</button><button role="tab" id="tab-fans" aria-controls="fans" aria-selected="false" tabindex="-1" data-id="fans">Fan chat</button><button role="tab" id="tab-table" aria-controls="table" aria-selected="false" tabindex="-1" data-id="table">Standings</button></nav>
+<section id="feed" role="tabpanel" tabindex="0" aria-labelledby="tab-feed"><div class="line"><h2>Commentary</h2><small id="mode"></small></div><div id="replay" role="status"></div><div id="balls">Waiting for play…</div></section>
+<section hidden id="fans" role="tabpanel" tabindex="0" aria-labelledby="tab-fans"><h2>Fan chat</h2><div id="chat" role="region" aria-label="Recent fan messages" tabindex="0"></div><button hidden id="newChat">Jump to latest messages</button><div id="chatNotice" role="status" class="sr"></div><label for="message">Your message</label><form id="say"><input id="message" enterkeyhint="send" maxlength="280" required placeholder="Join the conversation"><button class="solid">Send</button></form><div class="inline-error" role="alert" id="chatError"></div></section>
+<section hidden id="table" role="tabpanel" tabindex="0" aria-labelledby="tab-table"><h2>Prediction leaderboard</h2><div id="ranks"></div></section></div>
 <aside>
-<section id="insight"><div class="line"><h2>Runs by over</h2><small id="extras"></small></div><div id="trends" aria-label="Over totals"></div></section>
+<section id="insight"><div class="line"><h2>Runs by over</h2><small id="extras"></small></div><div id="trends" role="img" aria-label="Waiting for over totals"></div></section>
 <section id="recap"  hidden></section>
-<section id="predict"><h2>Predict the next over</h2><p id="target">Waiting for play…</p><div class="line" id="options"><button>0-5</button><button>6-10</button><button>11+</button></div><div class="note" id="pick" role="status">10 pts for exact · 3 for adjacent</div></section>
-<section><h2>✦ Ask the match</h2><form id="ask"><input required aria-label="Question" maxlength="200" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div id="answer" role="status"></div><div id="quick"><button id="sample">Who is the top scorer?</button><button>How many extras?</button><button>What is the run rate?</button></div></section>
+<section><h2>✦ Ask the match</h2><label for="question">Your question</label><form id="ask"><input id="question" enterkeyhint="send" required maxlength="200" placeholder="Who is the top scorer?"><button type="button" id="mic" hidden>Speak</button><button class="solid">Ask</button></form><div class="inline-error" role="alert" id="askError"></div><div id="answer" role="status"></div><div id="quick"><button id="sample">Who is the top scorer?</button><button>How many extras?</button><button>What is the run rate?</button></div></section>
 <section><h2>Batting · runs</h2><button id="alerts" hidden>Enable wicket alerts</button><button hidden id="pushTest">Test alert</button><div id="pushResult" role="status"></div><div id="bat">Waiting for play…</div></section>
 </aside></div><details id="ops"><summary>Connection details</summary><div id="diagnostics" role="status"></div></details></main>
-<dialog id="modal"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login"><input name="name" placeholder="Display name" aria-label="Display name" maxlength="40" hidden><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" aria-label="Password" placeholder="Password (8+ characters)" minlength="8" required><button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>
-<script src="/app.js"></script></html>
+<dialog id="modal" aria-labelledby="title"><div class="line"><h2 id="title">Sign in</h2><button id="close" aria-label="Close">×</button></div><form id="login">
+<label id="displayLabel" hidden for="displayName">Display name</label>
+<input id="displayName" autocomplete="nickname" name="name" maxlength="40" hidden>
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" autofocus required>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required aria-describedby="minimum">
+<small id="minimum">Use at least 8 characters.</small>
+<button class="solid" id="submit">Sign in</button></form><p id="authErr" role="alert"></p><button id="switch">Create account</button></dialog>
+<script src="/app.js"></script></body></html>
