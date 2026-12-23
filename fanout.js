@@ -62,34 +62,71 @@ export async function subscribe(uid,d,seq){
  await db().hset(group,id,JSON.stringify({sub:d.subscription,after:seq}))
  return true
 }
-export async function notify(ball){
+const pushOptions=TTL=>({TTL,urgency:'high',timeout:5000,vapidDetails:{
+ subject:origin,publicKey:process.env.VAPID_PUBLIC_KEY,privateKey:process.env.VAPID_PRIVATE_KEY
+}})
+async function deliver(redis,id,sub,seq,data){
+ // Competing live hubs and scheduled checks share a short in-flight lease per device.
+ const device=createHash('sha256').update(sub.endpoint).digest('hex')
+ const key='krikbuzz:push:'+seq+':'+device
+ const owner=randomUUID()
+ if(!await redis.set(key,owner,'EX',30,'NX'))return 'duplicate'
+ let result='accepted'
+ try{
+  await webpush.sendNotification(sub,data,pushOptions(150))
+ }catch(e){
+  const code=e.statusCode
+  if(code===404||code===410){
+   await redis.hdel(group,id)
+   result='expired'
+  }else{
+   result=(!code||code===408||code===429||code>=500)?'retry':'rejected'
+   console.warn('Wicket push',result,code||'network')
+  }
+ }
+ // Let transient failures expire for the next sweep. Never modify a newer lease.
+ if(result!=='retry')await redis.eval(
+  "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('expire',KEYS[1],600) end return 0",
+  1,key,owner)
+ return result
+}
+export async function notify(ball,subscriptions){
  if(!ball.wicket)return
  const redis=db()
- if(!await redis.set('krikbuzz:sent:'+ball.seq,'1','EX',600,'NX'))return
- const subscribers=await redis.hgetall(group)
+ const subscribers=subscriptions||await redis.hgetall(group)
  const data=JSON.stringify({title:'Wicket! '+ball.team,body:ball.batter+' out · '+ball.total+'/'+ball.wickets+' after '+ball.overs+' overs',seq:ball.seq})
+ const counts={accepted:0,expired:0,retry:0,rejected:0,duplicate:0}
+ const jobs=[]
  for(const [id,value] of Object.entries(subscribers)){
-  const {sub,after}=JSON.parse(value)
-  if(after>=ball.seq||!valid(sub))continue
-  try{
-   await webpush.sendNotification(sub,data,{TTL:150,urgency:'high',timeout:5000,vapidDetails:{subject:origin,publicKey:process.env.VAPID_PUBLIC_KEY,privateKey:process.env.VAPID_PRIVATE_KEY}})
-  }catch(e){
-   if([404,410].includes(e.statusCode))await redis.hdel(group,id)
-   else console.warn('Push delivery error',e.statusCode)
-  }
+  let entry
+  try{entry=JSON.parse(value)}catch{continue}
+  if(!entry||entry.after>=ball.seq||!valid(entry.sub))continue
+  jobs.push([id,entry.sub])
  }
+ for(let i=0;i<jobs.length;i+=8){
+  await Promise.all(jobs.slice(i,i+8).map(async ([id,sub])=>{
+   const result=await deliver(redis,id,sub,ball.seq,data)
+   counts[result]++
+   if(result==='expired')delete subscribers[id]
+  }))
+ }
+ if(jobs.length)console.info('Wicket push results',ball.seq,JSON.stringify(counts))
+ return counts
 }
-export async function scheduledCheck(seq,ball){
+export async function scheduledCheck(seq,ball,qstash=false){
  const redis=db()
- const last=Number(await redis.get('krikbuzz:checked'))||seq-48
- if(await redis.hlen(group)){
-  for(let i=Math.max(last+1,seq-95);i<=seq;i++){
-   const b=ball(i)
-   if(b.wicket)await notify(b)
-  }
+ const subscribers=await redis.hgetall(group)
+ const devices=Object.keys(subscribers).length
+ let wickets=0
+ // Two overlapping 48-ball intervals allow retry even after the cursor advances.
+ for(let i=Math.max(1,seq-95);i<=seq;i++){
+  const b=ball(i)
+  if(!b.wicket)continue
+  wickets++
+  if(devices&&!await redis.get("krikbuzz:sent:"+i))await notify(b,subscribers) // Legacy claims expire in ten minutes.
  }
- await redis.set('krikbuzz:checked',seq)
- console.info('Wicket sweep complete',seq)
+ await redis.eval("if tonumber(redis.call('get',KEYS[1]) or '0') < tonumber(ARGV[1]) then return redis.call('set',KEYS[1],ARGV[1]) end return 0",1,'krikbuzz:checked',seq)
+ console.info('Wicket sweep complete',seq,JSON.stringify({qstash,devices,wickets,vapid:!!(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)}))
  return {checked:seq}
 }
 
@@ -103,7 +140,13 @@ export async function testAlert(uid,sub){
  const registered=JSON.parse(raw).sub
  return {send:async()=>{
   await new Promise(resolve=>setTimeout(resolve,12000))
-  if(!await db().hexists(group,id))return
-  await webpush.sendNotification(registered,JSON.stringify({title:'Krikbuzz Live · Test alert',body:'Wicket alerts are enabled on this device.',seq:'test'}),{TTL:120,urgency:'high',timeout:5000,vapidDetails:{subject:origin,publicKey:process.env.VAPID_PUBLIC_KEY,privateKey:process.env.VAPID_PRIVATE_KEY}})
+  if(await db().hget(group,id)!==raw)return
+  try{
+   await webpush.sendNotification(registered,JSON.stringify({title:'Krikbuzz Live · Test alert',body:'Wicket alerts are enabled on this device.',seq:'test'}),pushOptions(120))
+   console.info('Test alert accepted by push provider')
+  }catch(e){
+   console.warn('Test alert rejected',e.statusCode||'network')
+   if([404,410].includes(e.statusCode))await db().hdel(group,id)
+  }
  }}
 }

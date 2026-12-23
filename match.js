@@ -266,7 +266,7 @@ async function route(req,res){
  if(path==='/api/matches/demo/wickets'){
   if(req.method!=='POST'||!process.env.WICKET_CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.WICKET_CRON_SECRET)reject(403,'Forbidden')
   await archive(inning(s))
-  return scheduledCheck(s,ball)
+  return scheduledCheck(s,ball,!!req.headers['upstash-message-id'])
  }
  if(path==='/api/matches/demo/status'){
   const started=Date.now()

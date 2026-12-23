@@ -29,7 +29,7 @@ flowchart TD
 | Redis | `krikbuzz:deliveries:v1:<block>` stores 1,440 outcome codes | Sequence identifies position. No expiry set by the app |
 | Redis | `krikbuzz:v5:fans.json` contains offset, picks, standings and chat | One active pick per user and over ending sequence. Last 100 messages |
 | Redis | `krikbuzz:v5:calls/v1/<innings>.json` and `krikbuzz:v5:summaries/<innings>.json` | Cached for 24 hours |
-| Redis | `krikbuzz:subscriptions` hash and per-sequence send claims | Remove revoked subscriptions. Claims expire after ten minutes |
+| Redis | `krikbuzz:subscriptions` hash and per-device, per-sequence send claims | Remove revoked subscriptions. Claims expire after ten minutes |
 | Browser | sessionStorage holds the bearer session. localStorage holds recent deliveries. Cache API holds the shell | Last 40 deliveries for offline display |
 
 ## Trade-offs
@@ -64,7 +64,7 @@ The /ws and /api/relay entry points run the same server in separate functions. E
 
 ## Background notifications
 
-The service worker receives encrypted Web Push messages even when the page is closed and opens the scoreboard on tap. Only signed-in fans can register. The backend limits endpoints to recognized push services, saves subscriptions in Redis and removes expired endpoints. An expiring SET NX claim prevents duplicate sends for a sequence. Active hubs dispatch on wickets. An authenticated QStash sweep checks the recent sequence range when no hub is active. Push delivery is best effort with a 150-second TTL and depends on OS notification settings. The offline sweep can lag by two minutes plus provider delay.
+The service worker receives encrypted Web Push messages even when the page is closed and opens the scoreboard on tap. Only signed-in fans can register. The backend limits endpoints to recognized push services, saves subscriptions in Redis and removes expired endpoints. Each device and sequence gets a 30-second Redis lease. Success and permanent errors extend it to ten minutes. Network errors, HTTP 408, 429 and 5xx allow another attempt in the overlapping 96-ball window. A provider acceptance does not prove display on the phone. Active hubs dispatch on wickets. An authenticated QStash sweep checks the recent sequence range when no hub is active. Push delivery is best effort with a 150-second TTL and depends on OS notification settings. The offline sweep can lag by two minutes plus provider delay.
 
 ## Twenty-minute walkthrough rehearsal
 
@@ -76,7 +76,7 @@ The service worker receives encrypted Web Push messages even when the page is cl
 
 **10–14 minutes — AI.** Ask who leads and then ask for tomorrow’s winner. Show question in match.js. The model selects an intent. A fixed formatter obtains numbers from a single sequence. It cannot directly write an answer. Wrong intent is still possible. Commentary chooses phrases by outcome asynchronously. Summaries select over IDs. Moderation fails closed when the model is down. Explain why those failure modes differ.
 
-**14–17 minutes — two instances.** Open integration.mjs and trace hello and ack across Redis. Show how live balls follow the clock on both instances. Pub/sub alone cannot replay. For alerts, compare immediate wicket dispatch with the two-minute scheduled fallback. A Redis claim deduplicates attempts. A failed provider send after the claim can still lose an alert.
+**14–17 minutes — two instances.** Open integration.mjs and trace hello and ack across Redis. Show how live balls follow the clock on both instances. Pub/sub alone cannot replay. For alerts, compare immediate wicket dispatch with the two-minute scheduled fallback. A Redis claim deduplicates attempts. A timeout after provider acceptance can cause a repeat. The service worker uses one notification tag per sequence.
 
 **17–20 minutes — scale.** At 100,000 fans one ball every 2.5 seconds implies 40,000 outbound deliveries per second on average and a burst of 100,000 at once. Benchmark serialization, egress, socket buffers and reconnect floods. Share serialized frames, shard gateways by match, cache recent replay, retain jittered reconnects and replace the shared fan record with indexed picks and incremental standings. The 50-client probe does not establish 100,000-client capacity.
 

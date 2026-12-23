@@ -66,6 +66,7 @@ Use `demo` for `:id` and `<id>`. Authenticated requests carry `Authorization: Be
 | --- | --- | --- |
 | 22 Dec 2026 | ChatGPT / Codex assisted with implementation, refactoring, testing, deployment and documentation. Work included replay, Redis, legal-ball accounting, AI guardrails, mobile UI and push. | Node fixtures, live endpoint checks, Redis peer test, Chromium and WebSocket load tests. |
 | 23 Dec 2026 | Codex assisted with keyboard tabs, dialog focus, mobile sizing, optional score announcements, offline updates and chat scroll recovery. | Node regression tests and Chromium accessibility checks with axe. |
+| 23 Dec 2026 | Codex reviewed wicket logs and added per-device retries, provider outcome logging and isolated push tests. | Run `node --test push.test.mjs` with Node 24. |
 | Runtime | Groq selects delivery phrases, classifies match questions, evaluates chat and selects highlight overs. | The server supplies scores and filters output. Unsupported questions are refused. Chat fails closed during an outage. |
 
 AI assistance included substantial code generation. This is a usage summary, not a complete prompt transcript. No provider credentials are required for the offline test suite.
