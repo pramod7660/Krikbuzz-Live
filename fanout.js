@@ -65,6 +65,23 @@ export async function subscribe(uid,d,seq){
 const pushOptions=TTL=>({TTL,urgency:'high',timeout:5000,vapidDetails:{
  subject:origin,publicKey:process.env.VAPID_PUBLIC_KEY,privateKey:process.env.VAPID_PRIVATE_KEY
 }})
+// A short-lived, single-use receipt lets a signed-out worker confirm the browser result.
+// No subscription, account, or push token is sent back to the application.
+async function withReceipt(data,seq){
+ const receipt=randomUUID()
+ try{
+  await db().set('krikbuzz:receipt:'+receipt,String(seq),'EX',360)
+  return JSON.stringify({...JSON.parse(data),receipt})
+ }catch{return data}
+}
+export async function recordReceipt(d){
+ if(typeof d?.receipt!=='string'||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(d.receipt)
+    ||typeof d.shown!=='boolean'||typeof d.noWindows!=='boolean')return false
+ const seq=await db().eval("local v=redis.call('get',KEYS[1]) if v then redis.call('del',KEYS[1]) end return v",1,'krikbuzz:receipt:'+d.receipt)
+ if(!seq)return false
+ console.info('Wicket browser receipt',seq,JSON.stringify({shown:d.shown,noWindows:d.noWindows}))
+ return true
+}
 async function deliver(redis,id,sub,seq,data){
  // Competing live hubs and scheduled checks share a short in-flight lease per device.
  const device=createHash('sha256').update(sub.endpoint).digest('hex')
@@ -73,7 +90,7 @@ async function deliver(redis,id,sub,seq,data){
  if(!await redis.set(key,owner,'EX',30,'NX'))return 'duplicate'
  let result='accepted'
  try{
-  await webpush.sendNotification(sub,data,pushOptions(150))
+  await webpush.sendNotification(sub,await withReceipt(data,seq),pushOptions(150))
  }catch(e){
   const code=e.statusCode
   if(code===404||code===410){
@@ -150,7 +167,7 @@ export async function testAlert(uid,sub){
   await new Promise(resolve=>setTimeout(resolve,12000))
   if(await db().hget(group,id)!==raw)return
   try{
-   await webpush.sendNotification(registered,JSON.stringify({title:'Krikbuzz Live · Test alert',body:'Wicket alerts are enabled on this device.',seq:'test'}),pushOptions(120))
+   await webpush.sendNotification(registered,await withReceipt(JSON.stringify({title:'Krikbuzz Live · Test alert',body:'Wicket alerts are enabled on this device.',seq:'test'}),'test'),pushOptions(120))
    console.info('Test alert accepted by push provider')
   }catch(e){
    console.warn('Test alert rejected',e.statusCode||'network')

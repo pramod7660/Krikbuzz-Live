@@ -24,7 +24,7 @@ globalThis.fixture={redis,EventEmitter,model:async system=>system.startsWith('Mo
   blobs.set(k,{text,tag:Math.random().toString()})
  }}
 const sources={
- './fanout.js':'export const testAlert=async()=>false,db=()=>fixture.redis,listen=async()=>{},publish=async()=>{},instance="mock",subscribe=async()=>false,notify=async()=>{},scheduledCheck=async()=>{},schedule=async()=>{}',
+ './fanout.js':'export const recordReceipt=async()=>false,testAlert=async()=>false,db=()=>fixture.redis,listen=async()=>{},publish=async()=>{},instance="mock",subscribe=async()=>false,notify=async()=>{},scheduledCheck=async()=>{},schedule=async()=>{}',
  './ai.js':'export const model=fixture.model',
  '@vercel/functions':'export const waitUntil=()=>{}',
  '@vercel/blob':'export const {get,put}=fixture',

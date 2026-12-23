@@ -1,5 +1,5 @@
 import {format,score,points,buckets,cues,call,compareAndSet} from './cricket.js'
-import {db,testAlert,listen,publish,instance,subscribe,notify,scheduledCheck,schedule} from './fanout.js'
+import {recordReceipt,db,testAlert,listen,publish,instance,subscribe,notify,scheduledCheck,schedule} from './fanout.js'
 import {model} from './ai.js'
 import {waitUntil} from '@vercel/functions'
 import http from 'node:http'
@@ -255,6 +255,7 @@ async function refresh(){
 async function route(req,res){
  const url=new URL(req.url,'https://localhost'),path=url.pathname
  if(path==='/api/health')return {status:'ok'}
+ if(path==='/api/matches/demo/push-receipt'&&req.method==='POST')return handlePost(req,path)
  await init()
  if(path.startsWith('/api/auth/')){
   if(req.method!=='POST')reject(405,'POST required')
@@ -316,6 +317,7 @@ async function handlePost(req,path,latest){
  for await(const chunk of req){body+=chunk;if(body.length>4096)reject(413,'Too large')}
  let d
  try{d=JSON.parse(body||'{}')}catch{reject(400,'Bad request')}
+ if(path==='/api/matches/demo/push-receipt')return {received:await recordReceipt(d)}
  if(path==='/api/auth/signup'||path==='/api/auth/login')return auth(action,d)
  const token=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
  if(action==='simulate'&&token&&token===process.env.ADMIN_TOKEN){

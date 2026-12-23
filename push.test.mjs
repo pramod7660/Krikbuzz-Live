@@ -12,6 +12,11 @@ const redis={
   return 'OK'
  },
  eval:async(_,n,key,value)=>{
+  if(key.startsWith('krikbuzz:receipt:')){
+   const item=keys.get(key)
+   keys.delete(key)
+   return item?.until>now?item.value:null
+  }
   if(key==='krikbuzz:checked')return redis.cursor=Math.max(redis.cursor||0,value)
   if(keys.get(key)?.value===value)keys.get(key).until=now+600
  }
@@ -28,7 +33,7 @@ const sources={
  'web-push':'export default pushFixture'
 }
 registerHooks({resolve(s,ctx,next){return Object.hasOwn(sources,s)?{shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(sources[s])}:next(s,ctx)}})
-const {notify,scheduledCheck,testAlert}=await import('./fanout.js')
+const {notify,scheduledCheck,testAlert,recordReceipt}=await import('./fanout.js')
 const ball=seq=>({seq,wicket:seq===100,team:'Blue',batter:'Dev',total:24,wickets:1,overs:'3.1'})
 function add(id,device,after=90){
  const sub={endpoint:'https://fcm.googleapis.com/'+device,keys:{auth:Buffer.alloc(16).toString('base64url'),p256dh:Buffer.alloc(65).toString('base64url')}}
@@ -87,4 +92,24 @@ test('QStash alone dispatches a fresh wicket and suppresses replay',async t=>{
  redis.get=async()=> '1'
  await scheduledCheck(400,getBall,true,0)
  assert.equal(logs[2].wsRecent,true)
+})
+test('closed worker reports a notification once, including icon fallback',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {readFileSync}=await import('node:fs')
+ const handlers={},calls=[]
+ let work,body
+ const self={addEventListener:(name,fn)=>handlers[name]=fn,clients:{matchAll:async()=>[]},
+  registration:{showNotification:async(title,opts)=>{calls.push(opts);if(opts.icon)throw Error('icon')}}}
+ runInNewContext(readFileSync(new URL('./sw.js',import.meta.url),'utf8'),{self,AbortSignal,fetch:async(url,opt)=>{
+  body=JSON.parse(opt.body)
+ }})
+ const payload=sent.at(-1)[1]
+ handlers.push({data:{json:()=>payload},waitUntil:p=>{work=p}})
+ await work
+ assert.equal(calls.length,2)
+ assert.equal(body.noWindows,true)
+ assert.equal(body.shown,true)
+ assert.equal(await recordReceipt({...body,receipt:'invalid'}),false)
+ assert.equal(await recordReceipt(body),true)
+ assert.equal(await recordReceipt(body),false)
 })
