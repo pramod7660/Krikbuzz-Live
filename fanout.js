@@ -113,20 +113,28 @@ export async function notify(ball,subscriptions){
  if(jobs.length)console.info('Wicket push results',ball.seq,JSON.stringify(counts))
  return counts
 }
-export async function scheduledCheck(seq,ball,qstash=false){
+export async function scheduledCheck(seq,ball,qstash=false,localClients=0){
  const redis=db()
  const subscribers=await redis.hgetall(group)
  const devices=Object.keys(subscribers).length
- let wickets=0
+ const recent=()=>redis.get('krikbuzz:ws:recent').then(Boolean).catch(()=>null)
+ const before=await recent()
+ let wickets=0,accepted=0,duplicates=0
  // Two overlapping 48-ball intervals allow retry even after the cursor advances.
  for(let i=Math.max(1,seq-95);i<=seq;i++){
   const b=ball(i)
   if(!b.wicket)continue
   wickets++
-  if(devices&&!await redis.get("krikbuzz:sent:"+i))await notify(b,subscribers) // Legacy claims expire in ten minutes.
+  if(devices){
+   const result=await notify(b,subscribers)
+   accepted+=result.accepted
+   duplicates+=result.duplicate
+  }
  }
  await redis.eval("if tonumber(redis.call('get',KEYS[1]) or '0') < tonumber(ARGV[1]) then return redis.call('set',KEYS[1],ARGV[1]) end return 0",1,'krikbuzz:checked',seq)
- console.info('Wicket sweep complete',seq,JSON.stringify({qstash,devices,wickets,vapid:!!(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)}))
+ const after=await recent()
+ const wsRecent=before===null||after===null?null:before||after
+ console.info('Wicket sweep complete',seq,JSON.stringify({qstash,devices,wickets,accepted,duplicates,localClients,wsRecent,vapid:!!(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)}))
  return {checked:seq}
 }
 

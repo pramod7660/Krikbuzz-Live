@@ -71,3 +71,20 @@ test('test alert requires ownership, throttles and respects unsubscribe',async t
  await pending
  assert.equal(sent.at(-1)[1].title,'Krikbuzz Live · Test alert')
 })
+test('QStash alone dispatches a fresh wicket and suppresses replay',async t=>{
+ const logs=[]
+ t.mock.method(console,'info',(...args)=>{if(args[0]==='Wicket sweep complete')logs.push(JSON.parse(args[2]))})
+ const getBall=seq=>({...ball(seq),wicket:seq===302})
+ for(const k of Object.keys(subs))delete subs[k]
+ add('background','sleeping',300)
+ const start=sent.length
+ await scheduledCheck(320,getBall,true,0)
+ await scheduledCheck(368,getBall,true,0)
+ assert.equal(sent.length,start+1)
+ assert.equal(sent[start][1].seq,302)
+ assert.deepEqual(logs.map(x=>[x.qstash,x.localClients,x.wsRecent,x.accepted,x.duplicates]),
+  [[true,0,false,1,0],[true,0,false,0,1]])
+ redis.get=async()=> '1'
+ await scheduledCheck(400,getBall,true,0)
+ assert.equal(logs[2].wsRecent,true)
+})

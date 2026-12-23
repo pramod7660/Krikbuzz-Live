@@ -265,8 +265,9 @@ async function route(req,res){
  if(path==='/api/matches/demo/push-key')return {key:process.env.VAPID_PUBLIC_KEY}
  if(path==='/api/matches/demo/wickets'){
   if(req.method!=='POST'||!process.env.WICKET_CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.WICKET_CRON_SECRET)reject(403,'Forbidden')
-  await archive(inning(s))
-  return scheduledCheck(s,ball,!!req.headers['upstash-message-id'])
+  // Archival and push use the same deterministic ball seed. A slow archive must not delay push.
+  waitUntil(archive(inning(s)).catch(()=>console.warn('Scheduled archive failed')))
+  return scheduledCheck(s,ball,!!req.headers['upstash-message-id'],hub.clients.size)
  }
  if(path==='/api/matches/demo/status'){
   const started=Date.now()
@@ -433,7 +434,25 @@ function hydrate(){
  }
  return hydration
 }
+// One activity pulse per occupied hub, independent of how many fans it serves.
+// ws removes closed sockets from hub.clients before running our close handler.
+let pulse
+function markActivity(){
+ waitUntil(db().set('krikbuzz:ws:recent','1','EX',75).catch(()=>console.warn('WebSocket activity write failed')))
+}
 hub.on('connection',async(ws,req)=>{
+ if(!pulse){
+  markActivity()
+  pulse=setInterval(markActivity,30000)
+  pulse.unref()
+ }
+ ws.once('close',()=>{
+  if(hub.clients.size===0){
+   clearInterval(pulse)
+   pulse=null
+   markActivity()
+  }
+ })
  const q=new URL(req.url,'https://localhost').searchParams
  let cursor=Number(q.get('since')||0)
  if(q.get('matchId')!=='demo'||!Number.isSafeInteger(cursor)||cursor<0)return ws.close(1008)
